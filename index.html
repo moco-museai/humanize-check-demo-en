@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Humanize-Check Free Demo | Fast cleanup &amp; checks for AI drafts</title>
+<style>
+  :root { --line:#d8dce2; --accent:#2563eb; --bg:#f6f7f9; --del:#ffd7d5; --ins:#d3f8db; --warn:#b45309; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin:0; background:var(--bg); color:#1f2430; line-height:1.7; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 22px; margin: 8px 0 2px; }
+  .sub { color:#5b6472; font-size: 13px; margin: 0 0 6px; }
+  .notice { background:#fff7e6; border:1px solid #f0d9a8; border-radius:8px; padding:8px 12px; font-size:13px; margin:10px 0 16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 10px; border-left:4px solid var(--accent); padding-left:8px; }
+  .card h3 { font-size:14px; margin:14px 0 6px; }
+  textarea { width:100%; font-family: inherit; font-size:14px; line-height:1.7; border:1px solid var(--line); border-radius:8px; padding:10px; background:#fff; }
+  #inputText { min-height: 220px; }
+  #outputText { min-height: 220px; background:#fbfcfe; }
+  button { font-size:14px; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; margin:2px 4px 2px 0; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:bold; }
+  button:disabled { opacity:.45; cursor:default; }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; }
+  .meta { font-size:12px; color:#5b6472; }
+  select, input[type="number"], input[type="text"] { font-size:14px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; }
+  table.dict { border-collapse: collapse; width:100%; font-size:13px; }
+  table.dict th, table.dict td { border:1px solid var(--line); padding:4px 6px; text-align:left; }
+  table.dict input { width:100%; border:none; font-size:13px; padding:2px; }
+  ul.results, ul.warnings { margin:6px 0; padding-left:20px; font-size:14px; }
+  ul.warnings li { color: var(--warn); }
+  .badge { display:inline-block; font-size:11px; border:1px solid var(--line); border-radius:999px; padding:0 8px; margin-right:6px; color:#5b6472; }
+  #diffPreview { border:1px solid var(--line); border-radius:8px; padding:12px; background:#fbfcfe; font-size:14px; white-space:normal; word-break:break-all; }
+  del.hc-del { background:var(--del); text-decoration: line-through; padding:0 2px; }
+  ins.hc-ins { background:var(--ins); text-decoration:none; padding:0 2px; }
+  .xpost { border:1px solid var(--line); border-radius:8px; padding:10px; margin:8px 0; background:#fbfcfe; }
+  .xpost .cnt { font-size:12px; color:#5b6472; text-align:right; }
+  .metric { font-size:14px; margin:2px 0; }
+  .verdict { font-weight:bold; }
+  .hidden { display:none; }
+  .small { font-size:12px; color:#5b6472; }
+  details summary { cursor:pointer; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Humanize-Check <span style="font-size:14px;color:#2563eb">Free Demo</span></h1>
+  <p class="sub">A free demo of the fast cleanup &amp; checking tool for AI-generated drafts. Try the full flow — check, batch replace, and export for each platform — with a fixed sample draft.</p>
+  <div class="notice"><strong>Requirements: desktop browser only (Windows / Mac). Not supported on smartphones.</strong> Everything runs locally in your browser — your draft is never sent to a server.</div>
+  <div class="notice" style="background:#eef4ff;border-color:#b9cdf5"><strong>This is a free demo.</strong> The draft is a fixed sample (not editable) and only part of the dictionaries is included. The full version lets you paste your own drafts and use the complete dictionaries, with editing and JSON save.<br>Full version (Gumroad, $10 / one-time): <a href="#" onclick="return false;">[link: Gumroad product page (to be set on launch)]</a></div>
+  
+
+  <div class="card">
+    <h2>1. Draft (fixed sample in this free demo)</h2>
+    <textarea id="inputText" readonly placeholder="This free demo comes with a fixed sample draft"></textarea>
+    <p class="small">In this free demo the draft is a fixed sample — editing and file loading are disabled. The full version lets you paste your own drafts and open .md / .txt files.</p>
+    <div class="row">
+      <button id="btnSample" type="button">Load sample draft</button>
+      <label>Open a file (.md / .txt)<input type="file" id="fileInput" accept=".md,.txt,text/plain,text/markdown"></label>
+      <button id="btnClearInput" type="button">Clear</button>
+      <span class="meta" id="inputMeta">0 characters</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Check (style consistency / banned words / AI phrases)</h2>
+    <div class="row">
+      <button id="btnCheck" class="primary" type="button">Run checks</button>
+      <span class="meta">This demo includes only part of the dictionaries, and editing is disabled (the full version has the complete dictionaries, editable and saveable)</span>
+    </div>
+    <div id="checkResults"><p class="small">No checks run yet.</p></div>
+  </div>
+
+  <div class="card">
+    <h2>3. Batch replace (with diff preview)</h2>
+    <p class="small">Only safe replacements are offered: unifying inconsistent spellings to the preferred form, and shortening wordy stock phrases. Review the diff in the preview before applying. You can undo afterwards.</p>
+    <div class="row">
+      <button id="btnPreview" class="primary" type="button">Build replace preview</button>
+      <button id="btnApplyReplace" type="button" disabled>Apply all replacements</button>
+      <button id="btnCancelPreview" type="button" disabled>Cancel</button>
+      <button id="btnUndo" type="button" disabled>Undo</button>
+    </div>
+    <div id="diffPreview" class="hidden"></div>
+    <p class="meta" id="replaceMeta"></p>
+  </div>
+
+  <div class="card">
+    <h2>4. Export for each platform</h2>
+    <div class="row">
+      <label>Format
+        <select id="formatSelect">
+          <option value="web">Web (Medium / Substack / Ghost)</option>
+          <option value="x">X thread</option>
+          <option value="blog">Blog (Markdown)</option>
+          <option value="bloghtml">Blog (HTML)</option>
+        </select>
+      </label>
+      <button id="btnConvert" class="primary" type="button">Convert</button>
+      <button id="btnCopy" type="button">Copy result</button>
+      <button id="btnDownload" type="button">Download result</button>
+    </div>
+    <div id="xCountNote" class="meta hidden">The X character count is our own implementation and is an <strong>approximate count</strong> (it may not match the official counting exactly).</div>
+    <ul class="warnings" id="convertWarnings"></ul>
+    <textarea id="outputText" placeholder="Converted output appears here"></textarea>
+    <div id="xPosts"></div>
+  </div>
+
+  <div class="card">
+    <h2>Dictionaries &amp; settings (view only in this demo)</h2>
+    <p class="small">This demo shows only part of the dictionaries — editing, adding, and JSON save are disabled. The full version includes all dictionaries (50 AI phrases, 14 style pairs) and lets you edit and save them freely.</p>
+    <h3>Style consistency dictionary (variants → preferred form)</h3>
+    <p class="small">A pair is only flagged when two or more of its variants actually appear in the same document. You can add and remove rows.</p>
+    <table class="dict">
+      <thead><tr><th style="width:55%">Variants (separated by “ / ”)</th><th style="width:30%">Preferred form</th><th></th></tr></thead>
+      <tbody id="yureTableBody"></tbody>
+    </table>
+    <div class="row"><button id="btnAddYure" type="button">+ Add pair</button></div>
+    <h3>Banned words (one per line)</h3>
+    <textarea id="forbiddenInput" rows="4" placeholder="Words you have decided not to use, one per line (empty by default)"></textarea>
+    <h3>Conversion settings</h3>
+    <div class="row">
+      <label>X post limit (weighted)<input type="number" id="xLimitInput" value="280" min="20" max="2000" style="width:90px"></label>
+      <label><input type="checkbox" id="webTableList" checked> Convert tables to bullet lists in Web format</label>
+    </div>
+    <h3>Save settings &amp; dictionaries (JSON)</h3>
+    <p class="small">The standard way to keep your dictionaries and settings is to export them as a JSON file (browser autosave can be lost depending on your environment).</p>
+    <div class="row">
+      <button id="btnExport" type="button">Export JSON</button>
+      <label>Import JSON<input type="file" id="importFile" accept=".json,application/json"></label>
+    </div>
+    <p class="meta" id="settingsMeta"></p>
+  </div>
+
+  <div class="card" style="text-align:center">
+    <p style="margin:4px 0"><strong>Humanize-Check — full version</strong> (Gumroad, $10 / one-time purchase)</p>
+    <p class="small" style="margin:4px 0">Paste your own drafts or open files, use the complete dictionaries with editing and JSON save. Everything runs locally in your browser; nothing is sent to a server.</p>
+    <p style="margin:8px 0 4px"><a href="#" onclick="return false;">[link: Gumroad product page (to be set on launch)]</a></p>
+  </div>
+
+  <p class="small">Humanize-Check | AI-phrase detection is a supporting feature. What to fix is always your call as the writer.</p>
+</div>
+
+<script id="hc-core">
+"use strict";
+/* ============================================================
+   Humanize-Check core logic (kept separate from the UI so it can be unit-tested)
+   ============================================================ */
+window.HC = (function () {
+
+  /* ---------- Utilities ---------- */
+  function cpLen(s) { return [...s].length; }
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function lineOf(text, index) {
+    let n = 1;
+    for (let i = 0; i < index && i < text.length; i++) { if (text[i] === "\n") n++; }
+    return n;
+  }
+  function findAll(text, needle) {
+    const out = [];
+    if (!needle) return out;
+    let i = 0;
+    for (;;) {
+      const j = text.indexOf(needle, i);
+      if (j < 0) break;
+      out.push(j);
+      i = j + needle.length;
+    }
+    return out;
+  }
+
+  /* ---------- Feature 1: AI-phrase dictionary (demo: 15 of 50 entries) ---------- */
+  var AI_PHRASES = [
+    ["delve into", "Say what you actually examined, in plain words"],
+    ["delve", "A classic AI tell. Use a plain verb: look at, examine, check"],
+    ["Furthermore", "Cut the connector and start with the point itself"],
+    ["furthermore", "Cut the connector and start with the point itself"],
+    ["Moreover", "Cut the connector and start with the point itself"],
+    ["moreover", "Cut the connector and start with the point itself"],
+    ["Additionally", "Cut the connector, or merge the sentences"],
+    ["additionally", "Cut the connector, or merge the sentences"],
+    ["In conclusion", "End on your own judgment instead of a summary signpost"],
+    ["in conclusion", "End on your own judgment instead of a summary signpost"],
+    ["In summary", "End on your own judgment instead of a summary signpost"],
+    ["in summary", "End on your own judgment instead of a summary signpost"],
+    ["It's important to note", "Just state the point. The note-taking frame adds nothing"],
+    ["it's important to note", "Just state the point. The note-taking frame adds nothing"],
+    ["It is important to note", "Just state the point. The note-taking frame adds nothing"]
+  ];
+
+  /* ---------- Feature 2: default style-consistency dictionary (demo: 6 of 14 pairs) ---------- */
+  var DEFAULT_YURE = [
+    { variants: ["e-mail", "email"], canonical: "email" },
+    { variants: ["web site", "website"], canonical: "website" },
+    { variants: ["organise", "organize"], canonical: "organize" },
+    { variants: ["colour", "color"], canonical: "color" },
+    { variants: ["centre", "center"], canonical: "center" },
+    { variants: ["behaviour", "behavior"], canonical: "behavior" }
+  ];
+
+  /* ---------- Feature 4: batch-replace targets (safe shortenings) ---------- */
+  var TEIKEI = [
+    ["in order to", "to"],
+    ["due to the fact that", "because"],
+    ["a large number of", "many"],
+    ["a wide range of", "many"],
+    ["has the ability to", "can"],
+    ["is able to", "can"],
+    ["in the event that", "if"],
+    ["at this point in time", "now"],
+    ["in spite of the fact that", "although"],
+    ["It is important to note that ", ""],
+    ["it is important to note that ", ""]
+  ];
+
+  /* ---------- Feature 1: phrase scan (independent counting) ---------- */
+  function scanPhrases(text, dict) {
+    dict = dict || AI_PHRASES;
+    var hits = [], total = 0;
+    dict.forEach(function (pair) {
+      var phrase = pair[0], hint = pair[1];
+      var idxs = findAll(text, phrase);
+      if (idxs.length) {
+        hits.push({ phrase: phrase, count: idxs.length, hint: hint, lines: idxs.map(function (i) { return lineOf(text, i); }) });
+        total += idxs.length;
+      }
+    });
+    hits.sort(function (a, b) { return b.count - a.count; });
+    var stripped = text.replace(/\n/g, "").replace(/ /g, "").replace(/　/g, "");
+    var chars = cpLen(stripped);
+    var density = chars > 0 ? (total / chars * 1000) : 0;
+    return { total: total, chars: chars, density: density, hits: hits };
+  }
+
+  /* ---------- Feature 1: rhythm metrics ---------- */
+  var ENDING_PATTERNS = [" however", " therefore", " was", " were", " is", " are",
+    " it", " this", " that", " more", " also", " too", " now", " well", " really",
+    " just", " even", " still", " up", " out", " with", " about", " like", " for", " to", " in", " on", " as"];
+  function splitSentences(text) {
+    var flat = text.replace(/\n/g, " ").replace(/\s+/g, " ").trim();
+    return flat.split(/(?<=[.!?])\s+/).filter(function (p) { return p.trim().length > 0; });
+  }
+  function detectEnding(sentence) {
+    var body = sentence.replace(/[.!?]+$/, "").trim();
+    for (var i = 0; i < ENDING_PATTERNS.length; i++) {
+      if (body.endsWith(ENDING_PATTERNS[i])) return ENDING_PATTERNS[i];
+    }
+    return "other";
+  }
+  function rhythmReport(text) {
+    var sentences = splitSentences(text);
+    if (sentences.length === 0) return null;
+    var lengths = sentences.map(cpLen);
+    var mean = lengths.reduce(function (a, b) { return a + b; }, 0) / lengths.length;
+    var variance = lengths.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / lengths.length;
+    var std = Math.sqrt(variance);
+    var cv = mean ? std / mean : 0;
+    var endings = sentences.map(detectEnding);
+    var maxRun = 1, run = 1;
+    for (var i = 1; i < endings.length; i++) {
+      if (endings[i] === endings[i - 1]) { run++; if (run > maxRun) maxRun = run; } else { run = 1; }
+    }
+    return {
+      count: sentences.length,
+      chars: lengths.reduce(function (a, b) { return a + b; }, 0),
+      mean: mean, std: std, cv: cv,
+      min: Math.min.apply(null, lengths), max: Math.max.apply(null, lengths),
+      endingTypes: Array.from(new Set(endings)).sort(),
+      maxRun: maxRun,
+      sentences: sentences.map(function (s, i) { return { text: s, length: lengths[i], ending: endings[i] }; }),
+      needsFix: (cv < 0.30) || (maxRun >= 3)
+    };
+  }
+
+  /* ---------- Feature 2: style consistency / banned words ----------
+     Some variants are substrings of others (e.g. "toward" in "towards"),
+     so a naive substring search mis-detects. Scan with longest match
+     first so each occurrence is attributed to the right form. */
+  function pairOccurrences(text, pair) {
+    var forms = pair.variants.slice().sort(function (a, b) { return b.length - a.length; });
+    var out = [];
+    var i = 0;
+    while (i < text.length) {
+      var matched = null;
+      for (var k = 0; k < forms.length; k++) {
+        if (forms[k] && text.startsWith(forms[k], i)) { matched = forms[k]; break; }
+      }
+      if (matched) { out.push({ form: matched, index: i }); i += matched.length; }
+      else { i++; }
+    }
+    return out;
+  }
+  function checkYure(text, pairs) {
+    var results = [];
+    (pairs || []).forEach(function (pair) {
+      var occ = pairOccurrences(text, pair);
+      var present = new Set(occ.map(function (o) { return o.form; }));
+      if (present.size >= 2) {
+        occ.forEach(function (o) {
+          if (o.form !== pair.canonical) {
+            results.push({ kind: "yure", line: lineOf(text, o.index), word: o.form, candidate: pair.canonical, index: o.index });
+          }
+        });
+      }
+    });
+    results.sort(function (a, b) { return a.index - b.index; });
+    return results;
+  }
+  function checkForbidden(text, words) {
+    var results = [];
+    (words || []).forEach(function (w) {
+      if (!w) return;
+      findAll(text, w).forEach(function (idx) {
+        results.push({ kind: "forbidden", line: lineOf(text, idx), word: w, candidate: "禁止ワード", index: idx });
+      });
+    });
+    results.sort(function (a, b) { return a.index - b.index; });
+    return results;
+  }
+
+  /* ---------- Feature 4: batch replace (candidates / preview / apply) ---------- */
+  /* Protected ranges: code blocks (fenced), quote lines, inline code, URLs.
+     Replacement candidates overlapping these ranges are dropped, so code
+     and URLs are never broken by a replacement. */
+  function protectedRanges(text) {
+    var ranges = [];
+    var lines = String(text).split("\n");
+    var pos = 0, inFence = false, fenceStart = 0;
+    lines.forEach(function (line) {
+      var start = pos, end = pos + line.length;
+      if (/^\s*```/.test(line)) {
+        if (!inFence) { inFence = true; fenceStart = start; }
+        else { inFence = false; ranges.push([fenceStart, end]); }
+      } else if (!inFence && /^\s*>/.test(line)) {
+        ranges.push([start, end]);
+      }
+      pos = end + 1;
+    });
+    if (inFence) ranges.push([fenceStart, text.length]);
+    var re = /`[^`\n]*`|https?:\/\/[^\s]+/g, m;
+    while ((m = re.exec(text)) !== null) {
+      ranges.push([m.index, m.index + m[0].length]);
+    }
+    return ranges;
+  }
+  function buildReplacements(text, pairs, teikei) {
+    var cands = [];
+    (pairs || []).forEach(function (pair) {
+      pairOccurrences(text, pair).forEach(function (o) {
+        if (o.form !== pair.canonical) {
+          cands.push({ start: o.index, end: o.index + o.form.length, from: o.form, to: pair.canonical, kind: "yure" });
+        }
+      });
+    });
+    (teikei || TEIKEI).forEach(function (pair) {
+      findAll(text, pair[0]).forEach(function (idx) {
+        cands.push({ start: idx, end: idx + pair[0].length, from: pair[0], to: pair[1], kind: "teikei" });
+      });
+    });
+    var prot = protectedRanges(text);
+    cands = cands.filter(function (c) {
+      return !prot.some(function (r) { return c.start < r[1] && r[0] < c.end; });
+    });
+    cands.sort(function (a, b) { return (a.start - b.start) || ((b.end - b.start) - (a.end - a.start)); });
+    var accepted = [], lastEnd = -1;
+    cands.forEach(function (c) { if (c.start >= lastEnd) { accepted.push(c); lastEnd = c.end; } });
+    return accepted;
+  }
+  function previewHtml(text, reps) {
+    var html = "", pos = 0;
+    reps.forEach(function (r) {
+      html += escapeHtml(text.slice(pos, r.start));
+      html += '<del class="hc-del">' + escapeHtml(r.from) + '</del><ins class="hc-ins">' + escapeHtml(r.to) + '</ins>';
+      pos = r.end;
+    });
+    html += escapeHtml(text.slice(pos));
+    return html.replace(/\n/g, "<br>");
+  }
+  function applyReplacements(text, reps) {
+    var sorted = reps.slice().sort(function (a, b) { return b.start - a.start; });
+    var out = text;
+    sorted.forEach(function (r) { out = out.slice(0, r.start) + r.to + out.slice(r.end); });
+    return out;
+  }
+
+  /* ---------- Feature 3: X weighted count (approximation of the official method; shown as an approximate count) ---------- */
+  var URL_RE = /https?:\/\/[^\s]+/g;
+  function charWeight(cp) {
+    if (cp <= 4351) return 1;
+    if (cp >= 8192 && cp <= 8205) return 1;
+    if (cp >= 8208 && cp <= 8223) return 1;
+    if (cp >= 8242 && cp <= 8247) return 1;
+    return 2;
+  }
+  var graphemeSeg = null;
+  try { graphemeSeg = new Intl.Segmenter("en", { granularity: "grapheme" }); } catch (e) { graphemeSeg = null; }
+  function segmentGraphemes(s) {
+    if (graphemeSeg) {
+      var out = [];
+      var it = graphemeSeg.segment(s);
+      for (var seg of it) out.push(seg.segment);
+      return out;
+    }
+    return Array.from(s);
+  }
+  function weightedLength(text) {
+    var norm = String(text).normalize("NFC");
+    var total = 0;
+    var noUrl = norm.replace(URL_RE, function () { total += 23; return ""; });
+    segmentGraphemes(noUrl).forEach(function (g) {
+      var w = 0;
+      for (var ch of g) { var cw = charWeight(ch.codePointAt(0)); if (cw > w) w = cw; }
+      total += w;
+    });
+    return total;
+  }
+  function splitSentencesForX(text) {
+    var units = [];
+    text.split("\n").forEach(function (para, pi) {
+      if (para === "") return;
+      var parts = para.split(/(?<=[.!?])(?=\s)/).filter(function (p) { return p.length > 0; });
+      if (parts.length === 0) parts = [para];
+      parts.forEach(function (p, si) { units.push({ text: p, nlBefore: pi > 0 && si === 0 }); });
+    });
+    return units;
+  }
+  function splitLongUnit(s, budget) {
+    var parts = s.split(/(?<=[,;])(?=\s)/).filter(function (p) { return p.length > 0; });
+    if (parts.length === 0) parts = [s];
+    var chunks = [], cur = "";
+    parts.forEach(function (p) {
+      if (weightedLength(cur + p) <= budget) { cur += p; return; }
+      if (cur) { chunks.push(cur); cur = ""; }
+      if (weightedLength(p) <= budget) { cur = p; return; }
+      var rest = p;
+      while (weightedLength(rest) > budget) {
+        var gs = segmentGraphemes(rest), acc = "", aw = 0, consumed = 0;
+        for (var gi = 0; gi < gs.length; gi++) {
+          var gw = weightedLength(gs[gi]);
+          if (aw + gw > budget && consumed > 0) break;
+          acc += gs[gi]; aw += gw; consumed++;
+          if (aw > budget) break;
+        }
+        if (consumed === 0) { acc = gs[0]; consumed = 1; }
+        chunks.push(acc);
+        rest = gs.slice(consumed).join("");
+      }
+      cur = rest;
+    });
+    if (cur) chunks.push(cur);
+    return chunks;
+  }
+  function packUnits(text, budget) {
+    var units = splitSentencesForX(text);
+    var posts = [], cur = "";
+    function flush() { if (cur !== "") { posts.push(cur); cur = ""; } }
+    units.forEach(function (u) {
+      var sep = (cur !== "" && u.nlBefore) ? "\n" : "";
+      var candidate = cur + sep + u.text;
+      if (weightedLength(candidate) <= budget) { cur = candidate; return; }
+      flush();
+      if (weightedLength(u.text) <= budget) { cur = u.text; return; }
+      var chunks = splitLongUnit(u.text, budget);
+      chunks.forEach(function (c, ci) {
+        if (ci < chunks.length - 1) { posts.push(c); } else { cur = c; }
+      });
+    });
+    flush();
+    return posts;
+  }
+  function splitForX(text, limit) {
+    limit = limit || 280;
+    var trimmed = String(text).replace(/\n+$/, "");
+    if (!trimmed.trim()) return { posts: [], counts: [] };
+    var N = 1, posts = null;
+    for (var iter = 0; iter < 6; iter++) {
+      var suffixW = weightedLength(" (" + N + "/" + N + ")");
+      var budget = Math.max(10, limit - suffixW);
+      posts = packUnits(trimmed, budget);
+      if (posts.length === N) break;
+      N = posts.length;
+    }
+    var finalPosts = posts.map(function (p, i) { return p + " (" + (i + 1) + "/" + N + ")"; });
+    return { posts: finalPosts, counts: finalPosts.map(weightedLength) };
+  }
+
+  /* ---------- Feature 3: Web conversion (Medium / Substack / Ghost) ----------
+     Replaces the Japan-specific note conversion. Tables become bullet lists
+     (Markdown tables often break when pasted into Medium/Substack), and a
+     blank line is inserted after blockquotes so following text is not
+     swallowed into the quote. Bold, italics, inline code and horizontal
+     rules are supported by these platforms, so they are passed through. */
+  function convertWeb(text, opts) {
+    opts = opts || {};
+    var tableToList = opts.tableToList !== false;
+    var lines = String(text).split("\n");
+    var out = [], warnings = [];
+    var inFence = false;
+    var i = 0;
+    function isTableSep(l) {
+      var t = l.trim();
+      return t.indexOf("|") >= 0 && t.indexOf("-") >= 0 && /^\|?[\s:\-\|]+\|?$/.test(t);
+    }
+    while (i < lines.length) {
+      var line = lines[i];
+      if (/^\s*```/.test(line)) { inFence = !inFence; out.push(line); i++; continue; }
+      if (inFence) { out.push(line); i++; continue; }
+      if (line.indexOf("|") >= 0 && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        var rows = [line, lines[i + 1]];
+        i += 2;
+        while (i < lines.length && lines[i].indexOf("|") >= 0 && lines[i].trim() !== "") { rows.push(lines[i]); i++; }
+        warnings.push({ type: "table", message: tableToList ? "Converted a table to a bullet list (Markdown tables often break when pasted into Medium/Substack)" : "The text contains a table (it may break when pasted). Left as-is.", count: 1 });
+        if (tableToList) {
+          var dataRows = [rows[0]].concat(rows.slice(2));
+          dataRows.forEach(function (r) {
+            var cells = r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); });
+            out.push("- " + cells.join(" / "));
+          });
+        } else {
+          rows.forEach(function (r) { out.push(r); });
+        }
+        continue;
+      }
+      out.push(line);
+      i++;
+    }
+    /* Insert a blank line after blockquotes (outside code fences) */
+    var final = [], quoteFix = 0, fence2 = false;
+    for (var j = 0; j < out.length; j++) {
+      var cur = out[j];
+      if (/^\s*```/.test(cur)) { fence2 = !fence2; final.push(cur); continue; }
+      final.push(cur);
+      if (!fence2 && /^\s*>/.test(cur)) {
+        var next = out[j + 1];
+        if (next !== undefined && !/^\s*>/.test(next) && next.trim() !== "" && !/^\s*```/.test(next)) {
+          final.push("");
+          quoteFix++;
+        }
+      }
+    }
+    if (quoteFix > 0) warnings.push({ type: "quote", message: "Inserted a blank line after blockquote(s) (" + quoteFix + ")", count: quoteFix });
+    return { text: final.join("\n"), warnings: warnings };
+  }
+
+  /* ---------- Feature 3: blog conversion ---------- */
+  function inlineHtml(s) {
+    var codes = [];
+    var t = escapeHtml(s);
+    t = t.replace(/`([^`]*)`/g, function (m, c) { codes.push(c); return "\u0001" + (codes.length - 1) + "\u0001"; });
+    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, txt, url) { return '<a href="' + url + '">' + txt + "</a>"; });
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    t = t.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    t = t.replace(/\u0001(\d+)\u0001/g, function (m, n) { return "<code>" + codes[Number(n)] + "</code>"; });
+    return t;
+  }
+  function buildList(items, start, indent) {
+    var ordered = items[start].ordered;
+    var html = ordered ? "<ol>" : "<ul>";
+    var i = start;
+    while (i < items.length && items[i].indent === indent && items[i].ordered === ordered) {
+      var content = inlineHtml(items[i].text);
+      i++;
+      if (i < items.length && items[i].indent > indent) {
+        var sub = buildList(items, i, items[i].indent);
+        content += sub.html;
+        i = sub.next;
+      }
+      html += "<li>" + content + "</li>";
+    }
+    html += ordered ? "</ol>" : "</ul>";
+    return { html: html, next: i };
+  }
+  function markdownToHtml(md) {
+    var lines = md.split("\n");
+    var html = [], i = 0, inFence = false, fenceBuf = [];
+    function isBlockStart(l) {
+      return /^\s*```/.test(l) || /^#{1,6}\s/.test(l) || /^#{1,6}\S/.test(l) || /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l) ||
+        /^\s*>/.test(l) || /^(\s*)([-*+]|\d+\.)\s+/.test(l) ||
+        (l.indexOf("|") >= 0 && i + 1 < lines.length && /^\|?[\s:\-\|]+\|?$/.test(lines[i + 1].trim()) && lines[i + 1].indexOf("-") >= 0);
+    }
+    while (i < lines.length) {
+      var line = lines[i];
+      if (/^\s*```/.test(line)) {
+        if (inFence) { html.push("<pre><code>" + escapeHtml(fenceBuf.join("\n")) + "</code></pre>"); fenceBuf = []; inFence = false; }
+        else { inFence = true; }
+        i++; continue;
+      }
+      if (inFence) { fenceBuf.push(line); i++; continue; }
+      if (line.trim() === "") { i++; continue; }
+      var hm = line.match(/^(#{1,6})\s+(.*)$/) || line.match(/^(#{1,6})(\S.*)$/);
+      if (hm) { var lvl = hm[1].length; html.push("<h" + lvl + ">" + inlineHtml(hm[2]) + "</h" + lvl + ">"); i++; continue; }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { html.push("<hr>"); i++; continue; }
+      if (/^\s*>/.test(line)) {
+        var q = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+        html.push("<blockquote><p>" + inlineHtml(q.join("\n")).replace(/\n/g, "<br>") + "</p></blockquote>");
+        continue;
+      }
+      if (line.indexOf("|") >= 0 && i + 1 < lines.length && /^\|?[\s:\-\|]+\|?$/.test(lines[i + 1].trim()) && lines[i + 1].indexOf("-") >= 0) {
+        var rows = [];
+        while (i < lines.length && lines[i].indexOf("|") >= 0 && lines[i].trim() !== "") { rows.push(lines[i]); i++; }
+        var parseRow = function (r) { return r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); }); };
+        var head = parseRow(rows[0]);
+        var bodyRows = rows.slice(2).map(parseRow);
+        var th = head.map(function (c) { return "<th>" + inlineHtml(c) + "</th>"; }).join("");
+        var trs = bodyRows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + inlineHtml(c) + "</td>"; }).join("") + "</tr>"; }).join("");
+        html.push("<table><thead><tr>" + th + "</tr></thead><tbody>" + trs + "</tbody></table>");
+        continue;
+      }
+      if (/^(\s*)([-*+]|\d+\.)\s+/.test(line)) {
+        var items = [];
+        while (i < lines.length) {
+          var lm = lines[i].match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+          if (!lm) break;
+          items.push({ indent: lm[1].replace(/\t/g, "  ").length, ordered: /\d+\./.test(lm[2]), text: lm[3] });
+          i++;
+        }
+        var pos = 0;
+        while (pos < items.length) {
+          var built = buildList(items, pos, items[pos].indent);
+          html.push(built.html);
+          pos = built.next;
+        }
+        continue;
+      }
+      var para = [line];
+      i++;
+      while (i < lines.length && lines[i].trim() !== "" && !isBlockStart(lines[i])) { para.push(lines[i]); i++; }
+      html.push("<p>" + inlineHtml(para.join("\n")).replace(/\n/g, "<br>") + "</p>");
+    }
+    if (inFence) { html.push("<pre><code>" + escapeHtml(fenceBuf.join("\n")) + "</code></pre>"); }
+    return html.join("\n");
+  }
+  function convertBlog(text) {
+    var lines = String(text).split("\n").map(function (l) { return /^\s+$/.test(l) ? "" : l; });
+    var min = 7;
+    lines.forEach(function (l) {
+      var m = l.match(/^(#{1,6})(\s|\S)/);
+      if (m) min = Math.min(min, m[1].length);
+    });
+    var shift = min <= 6 ? (2 - min) : 0;
+    var outLines = lines.map(function (l) {
+      var m = l.match(/^(#{1,6})\s+(.*)$/) || l.match(/^(#{1,6})(\S.*)$/);
+      if (m) {
+        var lvl = Math.max(1, Math.min(6, m[1].length + shift));
+        return "#".repeat(lvl) + " " + m[2];
+      }
+      return l;
+    });
+    var md = outLines.join("\n").replace(/\n{3,}/g, "\n\n");
+    return { markdown: md, html: markdownToHtml(md) };
+  }
+
+  /* ---------- Settings JSON ---------- */
+  function exportSettings(state) {
+    return JSON.stringify({
+      app: "Humanize-Check", version: 1,
+      yurePairs: state.yurePairs, forbiddenWords: state.forbiddenWords,
+      xLimit: state.xLimit, webTableToList: state.webTableToList
+    }, null, 2);
+  }
+  function importSettings(json) {
+    var obj = JSON.parse(json);
+    if (!obj || !Array.isArray(obj.yurePairs)) throw new Error("Invalid settings file format");
+    var pairs = obj.yurePairs.map(function (p) {
+      if (!p || !Array.isArray(p.variants) || typeof p.canonical !== "string") throw new Error("Invalid style dictionary format");
+      return { variants: p.variants.map(String), canonical: String(p.canonical) };
+    });
+    var words = Array.isArray(obj.forbiddenWords) ? obj.forbiddenWords.map(String) : [];
+    var xLimit = (typeof obj.xLimit === "number" && obj.xLimit >= 20 && obj.xLimit <= 2000) ? obj.xLimit : 280;
+    return { yurePairs: pairs, forbiddenWords: words, xLimit: xLimit, webTableToList: obj.webTableToList !== false };
+  }
+
+  /* ---------- Combined analysis (for the Check button) ---------- */
+  function analyze(text, state) {
+    return {
+      yure: checkYure(text, state.yurePairs),
+      forbidden: checkForbidden(text, state.forbiddenWords),
+      phrases: scanPhrases(text, AI_PHRASES),
+      rhythm: rhythmReport(text)
+    };
+  }
+
+  return {
+    AI_PHRASES: AI_PHRASES, DEFAULT_YURE: DEFAULT_YURE, TEIKEI: TEIKEI,
+    cpLen: cpLen, escapeHtml: escapeHtml, lineOf: lineOf, findAll: findAll,
+    scanPhrases: scanPhrases, rhythmReport: rhythmReport, splitSentences: splitSentences, detectEnding: detectEnding,
+    pairOccurrences: pairOccurrences, checkYure: checkYure, checkForbidden: checkForbidden,
+    buildReplacements: buildReplacements, previewHtml: previewHtml, applyReplacements: applyReplacements, protectedRanges: protectedRanges,
+    weightedLength: weightedLength, splitForX: splitForX, segmentGraphemes: segmentGraphemes,
+    convertWeb: convertWeb, convertBlog: convertBlog, markdownToHtml: markdownToHtml,
+    exportSettings: exportSettings, importSettings: importSettings, analyze: analyze
+  };
+})();
+</script>
+<script id="hc-ui">
+"use strict";
+(function () {
+  var HC = window.HC;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var SAMPLE_TEXT = [
+    "# How to clean up an AI draft before you publish",
+    "",
+    "In today's fast-paced world, more writers are drafting with AI, and it's important to note that the cleanup before publishing still takes time. In this post, we will delve into a faster way to handle it.",
+    "",
+    "## Why cleanup takes so long",
+    "",
+    "The settings on the server side have not changed. This server is fast. You can organise the workflow around it, and you can also organize your files in order to save time.",
+    "First, you check for inconsistent spellings like e-mail and email. Moreover, you scan for banned words by hand. Publishing gets delayed due to the fact that every step is manual.",
+    "",
+    "This is a *key* point. Use the `run --fast` command to check the draft.",
+    "",
+    "| Step | Time |",
+    "| --- | --- |",
+    "| Cleanup | 30 min |",
+    "| Review | 10 min |",
+    "",
+    "---",
+    "",
+    "> Speed matters, but accuracy matters more.",
+    "This sentence comes right after the quote.",
+    "",
+    "In conclusion, this work is essential. What do you think?"
+  ].join("\n");
+
+  var state = {
+    yurePairs: JSON.parse(JSON.stringify(HC.DEFAULT_YURE)),
+    forbiddenWords: [],
+    xLimit: 280,
+    webTableToList: true
+  };
+  var lastReplacements = null;
+  var undoStack = [];
+
+  /* ---------- Autosave (localStorage; the tool works even if this fails) ---------- */
+  function lsSave() {
+    try {
+      localStorage.setItem("hc-state", JSON.stringify({
+        yurePairs: state.yurePairs, forbiddenWords: state.forbiddenWords,
+        xLimit: state.xLimit, webTableToList: state.webTableToList,
+        input: $("inputText").value
+      }));
+    } catch (e) { /* do nothing where storage is unavailable */ }
+  }
+  function lsLoad() {
+    try {
+      var raw = localStorage.getItem("hc-state");
+      if (!raw) return;
+      var obj = JSON.parse(raw);
+      if (obj && Array.isArray(obj.yurePairs)) {
+        state.yurePairs = obj.yurePairs;
+        state.forbiddenWords = Array.isArray(obj.forbiddenWords) ? obj.forbiddenWords : [];
+        state.xLimit = obj.xLimit || 280;
+        state.webTableToList = obj.webTableToList !== false;
+        if (typeof obj.input === "string") $("inputText").value = obj.input;
+      }
+    } catch (e) { /* fall back to defaults */ }
+  }
+
+  /* ---------- Dictionary editor ---------- */
+  function renderDictEditor() {
+    var tb = $("yureTableBody");
+    tb.innerHTML = "";
+    state.yurePairs.forEach(function (pair, idx) {
+      var tr = document.createElement("tr");
+      var td1 = document.createElement("td");
+      var inp1 = document.createElement("input");
+      inp1.type = "text"; inp1.value = pair.variants.join(" / "); inp1.setAttribute("data-role", "variants"); inp1.setAttribute("data-idx", idx);
+      td1.appendChild(inp1);
+      var td2 = document.createElement("td");
+      var inp2 = document.createElement("input");
+      inp2.type = "text"; inp2.value = pair.canonical; inp2.setAttribute("data-role", "canonical"); inp2.setAttribute("data-idx", idx);
+      td2.appendChild(inp2);
+      var td3 = document.createElement("td");
+      var del = document.createElement("button");
+      del.type = "button"; del.textContent = "Delete"; del.setAttribute("data-del", idx);
+      del.addEventListener("click", function () { readDictEditor(); state.yurePairs.splice(idx, 1); renderDictEditor(); lsSave(); });
+      td3.appendChild(del);
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+      tb.appendChild(tr);
+    });
+    tb.querySelectorAll("input").forEach(function (inp) {
+      inp.addEventListener("change", function () { readDictEditor(); lsSave(); });
+    });
+    $("forbiddenInput").value = state.forbiddenWords.join("\n");
+    $("xLimitInput").value = state.xLimit;
+    $("webTableList").checked = state.webTableToList;
+  }
+  function readDictEditor() {
+    var pairs = [];
+    $("yureTableBody").querySelectorAll("tr").forEach(function (tr) {
+      var v = tr.querySelector('[data-role="variants"]').value;
+      var c = tr.querySelector('[data-role="canonical"]').value.trim();
+      var variants = v.split("/").map(function (s) { return s.trim(); }).filter(function (s) { return s !== ""; });
+      if (variants.length && c) {
+        if (variants.indexOf(c) < 0) variants.push(c);
+        pairs.push({ variants: variants, canonical: c });
+      }
+    });
+    state.yurePairs = pairs;
+    state.forbiddenWords = $("forbiddenInput").value.split("\n").map(function (s) { return s.trim(); }).filter(function (s) { return s !== ""; });
+    var xl = parseInt($("xLimitInput").value, 10);
+    state.xLimit = (xl >= 20 && xl <= 2000) ? xl : 280;
+    state.webTableToList = $("webTableList").checked;
+  }
+
+  /* ---------- Input ---------- */
+  function updateInputMeta() {
+    $("inputMeta").textContent = HC.cpLen($("inputText").value) + " characters";
+  }
+  $("inputText").addEventListener("input", function () { updateInputMeta(); lsSave(); });
+  $("btnSample").addEventListener("click", function () {
+    $("inputText").value = SAMPLE_TEXT;
+    updateInputMeta(); lsSave();
+  });
+  $("btnClearInput").addEventListener("click", function () {
+    $("inputText").value = "";
+    updateInputMeta(); lsSave();
+  });
+  $("fileInput").addEventListener("change", function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { $("inputText").value = String(reader.result || ""); updateInputMeta(); lsSave(); };
+    reader.readAsText(f);
+  });
+
+  /* ---------- Checks ---------- */
+  $("btnCheck").addEventListener("click", function () {
+    readDictEditor(); lsSave();
+    var text = $("inputText").value;
+    var r = HC.analyze(text, state);
+    var html = "";
+    html += "<h3>Style inconsistencies (" + r.yure.length + ")</h3>";
+    if (r.yure.length) {
+      html += '<ul class="results">' + r.yure.map(function (d) {
+        return "<li>Line " + d.line + ": \"" + HC.escapeHtml(d.word) + "\" \u2192 preferred \"" + HC.escapeHtml(d.candidate) + "\"</li>";
+      }).join("") + "</ul>";
+    } else { html += '<p class="small">None found</p>'; }
+    html += "<h3>Banned words (" + r.forbidden.length + ")</h3>";
+    if (r.forbidden.length) {
+      html += '<ul class="results">' + r.forbidden.map(function (d) {
+        return "<li>Line " + d.line + ": \"" + HC.escapeHtml(d.word) + "\" (banned word)</li>";
+      }).join("") + "</ul>";
+    } else { html += '<p class="small">None found</p>'; }
+    html += "<h3>AI phrases (supporting): " + r.phrases.total + " hits / density " + r.phrases.density.toFixed(1) + " per 1,000 characters</h3>";
+    if (r.phrases.hits.length) {
+      html += '<ul class="results">' + r.phrases.hits.map(function (h) {
+        return "<li>\"" + HC.escapeHtml(h.phrase) + "\" \u00d7" + h.count + " (line " + h.lines.join(", ") + ")<br><span class=\"small\">\u2192 " + HC.escapeHtml(h.hint) + "</span></li>";
+      }).join("") + "</ul>";
+    } else { html += '<p class="small">None found</p>'; }
+    html += "<h3>Sentence rhythm (supporting)</h3>";
+    if (r.rhythm) {
+      var rh = r.rhythm;
+      html += '<p class="metric">Sentences: ' + rh.count + " / length variation (CV): " + rh.cv.toFixed(2) + " / longest run of same endings: " + rh.maxRun + " / distinct endings: " + rh.endingTypes.length + "</p>";
+      html += '<p class="metric verdict">' + (rh.needsFix ? "Verdict: worth revising (CV below 0.30, or the same ending 3+ sentences in a row)" : "Verdict: looks fine") + "</p>";
+    } else {
+      html += '<p class="small">No sentences found.</p>';
+    }
+    $("checkResults").innerHTML = html;
+  });
+
+  /* ---------- Batch replace ---------- */
+  $("btnPreview").addEventListener("click", function () {
+    readDictEditor(); lsSave();
+    var text = $("inputText").value;
+    lastReplacements = HC.buildReplacements(text, state.yurePairs, HC.TEIKEI);
+    var box = $("diffPreview");
+    if (lastReplacements.length === 0) {
+      box.classList.remove("hidden");
+      box.innerHTML = "<span class=\"small\">No replacement candidates.</span>";
+      $("btnApplyReplace").disabled = true;
+      $("btnCancelPreview").disabled = true;
+      $("replaceMeta").textContent = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML = HC.previewHtml(text, lastReplacements);
+    $("btnApplyReplace").disabled = false;
+    $("btnCancelPreview").disabled = false;
+    $("replaceMeta").textContent = lastReplacements.length + " replacement candidate(s) (red = before / green = after)";
+  });
+  $("btnApplyReplace").addEventListener("click", function () {
+    if (!lastReplacements) return;
+    var text = $("inputText").value;
+    undoStack.push(text);
+    $("inputText").value = HC.applyReplacements(text, lastReplacements);
+    lastReplacements = null;
+    $("diffPreview").classList.add("hidden");
+    $("diffPreview").innerHTML = "";
+    $("btnApplyReplace").disabled = true;
+    $("btnCancelPreview").disabled = true;
+    $("btnUndo").disabled = false;
+    $("replaceMeta").textContent = "Replacements applied. Use Undo to revert.";
+    updateInputMeta(); lsSave();
+  });
+  $("btnCancelPreview").addEventListener("click", function () {
+    lastReplacements = null;
+    $("diffPreview").classList.add("hidden");
+    $("diffPreview").innerHTML = "";
+    $("btnApplyReplace").disabled = true;
+    $("btnCancelPreview").disabled = true;
+    $("replaceMeta").textContent = "";
+  });
+  $("btnUndo").addEventListener("click", function () {
+    if (!undoStack.length) return;
+    $("inputText").value = undoStack.pop();
+    $("btnUndo").disabled = undoStack.length === 0;
+    $("replaceMeta").textContent = "Restored to the pre-replace state.";
+    updateInputMeta(); lsSave();
+  });
+
+  /* ---------- Conversion ---------- */
+  $("formatSelect").addEventListener("change", function () {
+    $("xCountNote").classList.toggle("hidden", $("formatSelect").value !== "x");
+  });
+  $("btnConvert").addEventListener("click", function () {
+    readDictEditor(); lsSave();
+    var text = $("inputText").value;
+    var fmt = $("formatSelect").value;
+    var warnUl = $("convertWarnings");
+    warnUl.innerHTML = "";
+    $("xPosts").innerHTML = "";
+    if (fmt === "web") {
+      var r = HC.convertWeb(text, { tableToList: state.webTableToList });
+      $("outputText").value = r.text;
+      r.warnings.forEach(function (w) {
+        var li = document.createElement("li");
+        li.textContent = w.message;
+        warnUl.appendChild(li);
+      });
+    } else if (fmt === "x") {
+      var xr = HC.splitForX(text, state.xLimit);
+      $("outputText").value = xr.posts.join("\n\n");
+      xr.posts.forEach(function (p, i) {
+        var div = document.createElement("div");
+        div.className = "xpost";
+        var body = document.createElement("div");
+        body.textContent = p;
+        var cnt = document.createElement("div");
+        cnt.className = "cnt";
+        cnt.textContent = "Approx. count " + xr.counts[i] + " / " + state.xLimit;
+        div.appendChild(body); div.appendChild(cnt);
+        $("xPosts").appendChild(div);
+      });
+      if (xr.posts.length === 0) { $("outputText").value = ""; }
+    } else if (fmt === "blog") {
+      $("outputText").value = HC.convertBlog(text).markdown;
+    } else if (fmt === "bloghtml") {
+      $("outputText").value = HC.convertBlog(text).html;
+    }
+  });
+  $("btnCopy").addEventListener("click", function () {
+    var out = $("outputText");
+    var done = function () { $("settingsMeta").textContent = "Output copied."; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(out.value).then(done, function () {
+        out.select();
+        try { document.execCommand("copy"); } catch (e) { /* noop */ }
+        done();
+      });
+    } else {
+      out.select();
+      try { document.execCommand("copy"); } catch (e) { /* noop */ }
+      done();
+    }
+  });
+  $("btnDownload").addEventListener("click", function () {
+    try {
+      var fmt = $("formatSelect").value;
+      var ext = fmt === "bloghtml" ? "html" : "txt";
+      var blob = new Blob([$("outputText").value], { type: "text/plain;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "humanize-check-output." + ext;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+    } catch (e) {
+      $("settingsMeta").textContent = "Download failed. Please copy the output and save it manually.";
+    }
+  });
+
+  /* ---------- Add pair / settings JSON ---------- */
+  $("btnAddYure").addEventListener("click", function () {
+    readDictEditor();
+    state.yurePairs.push({ variants: ["", ""], canonical: "" });
+    renderDictEditor();
+  });
+  $("forbiddenInput").addEventListener("change", function () { readDictEditor(); lsSave(); });
+  $("xLimitInput").addEventListener("change", function () { readDictEditor(); lsSave(); });
+  $("webTableList").addEventListener("change", function () { readDictEditor(); lsSave(); });
+  $("btnExport").addEventListener("click", function () {
+    readDictEditor(); lsSave();
+    try {
+      var blob = new Blob([HC.exportSettings(state)], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "humanize-check-settings.json";
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+      $("settingsMeta").textContent = "Settings JSON exported.";
+    } catch (e) {
+      $("settingsMeta").textContent = "Export failed.";
+    }
+  });
+  $("importFile").addEventListener("change", function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var s = HC.importSettings(String(reader.result || ""));
+        state.yurePairs = s.yurePairs;
+        state.forbiddenWords = s.forbiddenWords;
+        state.xLimit = s.xLimit;
+        state.webTableToList = s.webTableToList;
+        renderDictEditor(); lsSave();
+        $("settingsMeta").textContent = "Settings JSON imported.";
+      } catch (e) {
+        $("settingsMeta").textContent = "Import failed: " + e.message;
+      }
+    };
+    reader.readAsText(f);
+  });
+
+  /* ---------- Init ---------- */
+  lsLoad();
+  renderDictEditor();
+  updateInputMeta();
+})();
+</script>
+
+<script>
+/* Free demo: fixed sample draft, dictionary editing and settings JSON disabled */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  $("btnSample").click();
+  $("inputText").readOnly = true;
+  ["btnSample", "btnClearInput", "fileInput", "btnAddYure", "btnExport", "importFile", "forbiddenInput"].forEach(function (id) {
+    var el = $(id); if (el) el.disabled = true;
+  });
+  document.querySelectorAll("#yureTableBody input, #yureTableBody button").forEach(function (el) { el.disabled = true; });
+})();
+</script>
+</body>
+</html>
